@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>لوحة المخازن</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14171A;
+    --panel:#1C2024;
+    --panel-alt:#20262B;
+    --line:#2A3036;
+    --ink:#ECEAE2;
+    --muted:#8C939B;
+    --amber:#3B82F6; /* تم تغيير اللون الأصفر إلى الأزرق النيوني العصري */
+    --amber-dim:#1D3557;
+    --rust:#E2543A;
+    --rust-bg:rgba(226,84,58,.14);
+    --teal:#3FB89C;
+    --font-ui:'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
+    --font-mono:'IBM Plex Mono', 'Courier New', monospace;
+    --radius:6px;
+  }
+  *,*::before,*::after{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-ui);
+    line-height:1.5;
+    min-height:100vh;
+  }
+  h1,h2,h3{ margin:0; font-weight:700; }
+  p{ margin:0; }
+  button,input,select{ font-family:inherit; font-size:15px; color:inherit; }
+  button{ cursor:pointer; }
+  .hidden{ display:none !important; }
+  .muted{ color:var(--muted); }
+  .white-text { color: #FFFFFF !important; } /* لون أبيض مخصص للوقت */
+  .small{ font-size:12px; }
+  .center{ text-align:center; }
+  ::selection{ background:var(--amber); color:#FFFFFF; }
+
+  /* focus */
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--amber);
+    outline-offset:2px;
+  }
+
+  /* ===== Top bar ===== */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; padding:18px 24px;
+    border-bottom:1px solid var(--line);
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .warehouse-logo{ height:26px; width:auto; color:var(--amber); fill:currentColor; }
+  .brand h1{ font-size:18px; letter-spacing:.2px; }
+
+  .tabs{ display:flex; align-items:center; gap:8px; overflow-x:auto; max-width:100%; padding-bottom:2px; }
+  .tab{
+    display:flex; align-items:center; gap:6px;
+    background:var(--panel); border:1px solid var(--line);
+    clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+    padding:8px 6px 8px 10px;
+    white-space:nowrap;
+  }
+  .tab.active{ border-color:var(--amber); background:var(--panel-alt); }
+  .tab-btn{ background:none; border:none; padding:2px 4px; font-size:14px; color:var(--ink); }
+  .tab-del{
+    background:none; border:none; color:var(--muted); font-size:15px; line-height:1;
+    width:20px; height:20px; border-radius:4px;
+  }
+  .tab-del:hover{ color:var(--rust); background:rgba(226,84,58,.12); }
+  .tab-add{
+    background:transparent; border:1px dashed var(--line); color:var(--muted);
+    clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+    padding:8px 14px; font-size:14px; white-space:nowrap;
+  }
+  .tab-add:hover{ border-color:var(--amber); color:var(--amber); }
+
+  /* ===== Main ===== */
+  main{ max-width:1040px; margin:0 auto; padding:28px 24px 80px; }
+
+  /* ===== Hero / empty state ===== */
+  .hero{
+    text-align:center; padding:64px 16px;
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+  }
+  .hero-logo{ width:80px; height:80px; color:var(--amber); opacity:.65; margin-bottom:6px; fill:currentColor; }
+  .hero h2{ font-size:24px; }
+  .hero p{ max-width:380px; color:var(--muted); }
+
+  .btn-primary{
+    margin-top:8px;
+    background:var(--amber); color:#FFFFFF; border:none;
+    padding:11px 22px; border-radius:var(--radius); font-weight:700; font-size:15px;
+  }
+  .btn-primary:hover{ filter:brightness(1.15); }
+  .btn-ghost{
+    background:transparent; color:var(--ink); border:1px solid var(--line);
+    padding:8px 14px; border-radius:var(--radius); font-size:14px;
+  }
+  .btn-ghost:hover{ border-color:var(--amber); color:var(--amber); }
+
+  /* ===== Overlay / Form ===== */
+  .overlay{
+    position:fixed; inset:0; background:rgba(8,9,10,.66);
+    display:flex; align-items:flex-start; justify-content:center;
+    padding:40px 16px; overflow-y:auto; z-index:50;
+  }
+  .form-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    width:100%; max-width:520px; padding:26px; position:relative;
+  }
+  .close-btn{
+    position:absolute; top:14px; left:14px;
+    background:none; border:none; color:var(--muted); font-size:22px; line-height:1;
+    width:30px; height:30px;
+  }
+  .close-btn:hover{ color:var(--ink); }
+  .form-panel h2{ font-size:19px; margin-bottom:18px; padding-left:30px; }
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .field input[type="text"]{
+    width:100%; background:var(--bg); border:1px solid var(--line); border-radius:var(--radius);
+    padding:10px 12px; color:var(--ink); direction:ltr; text-align:right;
+  }
+  .hint{ font-size:12px; color:var(--muted); margin-top:6px; }
+  .connect-row{ display:flex; gap:8px; align-items:flex-start; }
+  .connect-row input{ flex:1; }
+  .error{ color:var(--rust); font-size:13px; margin-top:8px; }
+
+  .columns-list{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(130px,1fr));
+    gap:8px; margin-bottom:16px;
+  }
+  .col-input{
+    background:var(--bg); border:1px solid var(--line); border-radius:var(--radius);
+    padding:8px 10px; font-size:13px; color:var(--ink); width:100%;
+  }
+  .role-selects{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .role-selects select{
+    width:100%; background:var(--bg); border:1px solid var(--line); border-radius:var(--radius);
+    padding:9px 10px; color:var(--ink);
+  }
+  #saveWarehouseBtn{ width:100%; margin-top:22px; }
+
+  /* ===== Dashboard ===== */
+  .dash-header{
+    display:flex; align-items:flex-start; justify-content:space-between;
+    gap:12px; margin-bottom:20px; flex-wrap:wrap;
+  }
+  .dash-header h2{ font-size:21px; margin-bottom:4px; }
+  .dash-actions{ display:flex; gap:8px; }
+
+  .kpi-row{
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr));
+    gap:14px; margin-bottom:20px;
+  }
+  .kpi-card{
+    background:var(--panel); border:1px solid var(--line);
+    clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%, 0 16px);
+    padding:16px 18px; display:flex; flex-direction:column; gap:8px;
+  }
+  .kpi-card.alert{ border-color:var(--rust); }
+  .kpi-card.clickable{ cursor:pointer; }
+  .kpi-card.clickable:hover{ border-color:var(--amber); }
+  .kpi-card.active-filter{ background:var(--rust-bg); border-color:var(--rust); }
+  .kpi-label{ font-size:12px; color:var(--muted); letter-spacing:.3px; }
+  .kpi-value{ font-family:var(--font-mono); font-size:28px; font-weight:600; direction:ltr; text-align:right; }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:18px; margin-bottom:18px;
+  }
+  .panel h3{ font-size:14px; color:var(--muted); margin-bottom:14px; font-weight:600; letter-spacing:.2px; }
+
+  .bar-row{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .bar-row:last-child{ margin-bottom:0; }
+  .bar-label{ width:120px; flex-shrink:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar-track{ flex:1; background:var(--bg); border-radius:4px; height:14px; overflow:hidden; }
+  .bar-fill{ height:100%; background:linear-gradient(90deg, var(--amber-dim), var(--amber)); border-radius:4px; transition:width .5s ease; }
+  .bar-value{ font-family:var(--font-mono); font-size:13px; width:56px; text-align:left; flex-shrink:0; }
+
+  .table-toolbar{ margin-bottom:12px; }
+  .table-toolbar input{
+    width:100%; max-width:280px; background:var(--bg); border:1px solid var(--line);
+    border-radius:var(--radius); padding:9px 12px; color:var(--ink);
+  }
+  .table-scroll{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  thead th{
+    text-align:right; color:var(--muted); font-weight:600; font-size:12px;
+    border-bottom:1px solid var(--line); padding:8px 10px; white-space:nowrap;
+  }
+  tbody td{ padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  tbody tr:hover{ background:var(--panel-alt); }
+  tbody tr.low-stock{ background:var(--rust-bg); }
+  tbody tr.low-stock td:first-child{ border-right:3px solid var(--rust); }
+  td.num, th.num{ font-family:var(--font-mono); direction:ltr; text-align:right; }
+
+  /* ===== Loading / error states ===== */
+  .loading{ display:flex; flex-direction:column; align-items:center; gap:14px; padding:70px 0; color:var(--muted); }
+  .spinner{
+    width:30px; height:30px; border-radius:50%;
+    border:3px solid var(--line); border-top-color:var(--amber);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .error-state{ text-align:center; padding:60px 16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .error-state h3{ color:var(--rust); font-size:18px; }
+  .error-state p{ color:var(--muted); max-width:360px; }
+
+  @media (max-width:640px){
+    .role-selects{ grid-template-columns:1fr; }
+    .kpi-value{ font-size:24px; }
+    .bar-label{ width:80px; }
+    main{ padding:20px 14px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand" id="logoHolder">
+    <h1>لوحة المخازن</h1>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+
+<main id="main"></main>
+
+<div class="overlay hidden" id="formOverlay">
+  <div class="panel form-panel">
+    <button class="close-btn" id="closeFormBtn" aria-label="إغلاق">×</button>
+    <h2 id="formTitle">إضافة مخزن جديد</h2>
+
+    <div class="field">
+      <label for="linkInput">لينك Google Sheet</label>
+      <div class="connect-row">
+        <input id="linkInput" type="text" placeholder="https://docs.google.com/spreadsheets/d/..." />
+        <button id="connectBtn" class="btn-ghost">اتصال</button>
+      </div>
+      <p class="hint">لازم مشاركة الشيت تكون "Anyone with the link" من زرار Share في جوجل شيتس.</p>
+      <p class="error hidden" id="linkError"></p>
+    </div>
+
+    <div id="formStep2" class="hidden">
+      <div class="field">
+        <label for="nameInput">اسم المخزن</label>
+        <input id="nameInput" type="text" placeholder="مثال: مخزن الفرع الرئيسي" />
+      </div>
+
+      <div class="field">
+        <label>أسماء الأعمدة (تقدر تعدّلها)</label>
+        <div class="columns-list" id="columnsList"></div>
+      </div>
+
+      <div class="field">
+        <label>تحديد الأعمدة المهمة</label>
+        <div class="role-selects">
+          <div>
+            <label for="nameColSelect" class="small">عمود اسم الصنف</label>
+            <select id="nameColSelect"></select>
+          </div>
+          <div>
+            <label for="qtyColSelect" class="small">عمود الكمية</label>
+            <select id="qtyColSelect"></select>
+          </div>
+          <div>
+            <label for="thresholdColSelect" class="small">الحد الأدنى (اختياري)</label>
+            <select id="thresholdColSelect"></select>
+          </div>
+        </div>
+      </div>
+
+      <button id="saveWarehouseBtn" class="btn-primary">حفظ المخزن</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'warehouses_v1';
+
+  let warehouses = [];
+  let activeId = null;
+  let pendingParsed = null;
+  let formMode = 'add';
+  let editingId = null;
+  let currentWh = null;
+  let currentItems = [];
+  let lowFilterActive = false;
+
+  // اللوجو الجديد: صندوق/مكعب ثلاثي الأبعاد هندسي يمثل المستودعات والمخازن
+  function getWarehouseLogoHTML() {
+    return `
+      <svg class="warehouse-logo" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2.18l7 4v8l-7 4-7-4v-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M12 2.18v15.64M5 6.18l7 4 7-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M12 10.18v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+    `;
+  }
+
+  async function loadWarehouses(){
+    try{
+      if (typeof window.storage !== 'undefined'){
+        const res = await window.storage.get(STORAGE_KEY, false);
+        return res ? JSON.parse(res.value) : [];
+      }
+    }catch(e){}
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){ return []; }
+  }
+  async function saveWarehouses(data){
+    try{
+      if (typeof window.storage !== 'undefined'){
+        await window.storage.set(STORAGE_KEY, JSON.stringify(data), false);
+        return;
+      }
+    }catch(e){}
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){}
+  }
+
+  function escapeHtml(str){
+    return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function toNum(v){
+    const n = parseFloat(String(v == null ? '' : v).replace(/,/g,'').trim());
+    return isNaN(n) ? 0 : n;
+  }
+  function formatNum(n){ return Math.round(n*100)/100 + ''; }
+  function nowTimeStr(){
+    const d = new Date();
+    return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+
+  function parseSheetUrl(input){
+    const idMatch = input.match(/\/d\/([a-zA-Z0-9-_]+)/);
+    if (!idMatch) return null;
+    const gidMatch = input.match(/[#&?]gid=(\d+)/);
+    return { id: idMatch[1], gid: gidMatch ? gidMatch[1] : '0' };
+  }
+  function buildCsvUrl(id, gid){
+    return 'https://docs.google.com/spreadsheets/d/' + id + '/gviz/tq?tqx=out:csv&gid=' + encodeURIComponent(gid);
+  }
+  function parseCSV(text){
+    const rows = [];
+    let row = [], field = '', inQuotes = false;
+    for (let i=0;i<text.length;i++){
+      const c = text[i];
+      if (inQuotes){
+        if (c === '"'){
+          if (text[i+1] === '"'){ field += '"'; i++; }
+          else { inQuotes = false; }
+        } else { field += c; }
+      } else {
+        if (c === '"'){ inQuotes = true; }
+        else if (c === ','){ row.push(field); field=''; }
+        else if (c === '\r'){}
+        else if (c === '\n'){ row.push(field); rows.push(row); row=[]; field=''; }
+        else { field += c; }
+      }
+    }
+    if (field.length>0 || row.length>0){ row.push(field); rows.push(row); }
+    return rows.filter(r => !(r.length===1 && r[0]===''));
+  }
+  async function fetchCsvRows(id, gid){
+    const res = await fetch(buildCsvUrl(id, gid));
+    if (!res.ok) throw new Error('تعذر الوصول للشيت. تأكد من اللينك ونوع المشاركة.');
+    const text = await res.text();
+    if (text.trim().toLowerCase().startsWith('<')){
+      throw new Error('الشيت مش متاح لأي حد عنده اللينك. غيّر إعدادات المشاركة لـ "Anyone with the link" وجرب تاني.');
+    }
+    return parseCSV(text);
+  }
+  async function fetchSheetPreview(urlStr){
+    const parsed = parseSheetUrl(urlStr);
+    if (!parsed) throw new Error('اللينك ده مش لينك Google Sheets صحيح.');
+    const rows = await fetchCsvRows(parsed.id, parsed.gid);
+    if (!rows.length) throw new Error('الشيت فاضي.');
+    return { parsed, rows };
+  }
+  async function fetchSheetData(wh){
+    const rows = await fetchCsvRows(wh.spreadsheetId, wh.gid);
+    return rows.slice(1).map(r => wh.columns.map((_, i) => (r[i] == null ? '' : r[i]).toString().trim()));
+  }
+
+  function guessIdx(headers, keywords){
+    return headers.findIndex(h => keywords.some(k => (h||'').toLowerCase().includes(k)));
+  }
+  function guessNameIdx(headers){
+    const i = guessIdx(headers, ['اسم','صنف','منتج','name','item','product']);
+    return i>=0 ? i : 0;
+  }
+  function guessQtyIdx(headers){
+    const i = guessIdx(headers, ['كمي','رصيد','مخزون','qty','quantity','stock']);
+    return i>=0 ? i : Math.min(1, headers.length-1);
+  }
+  function guessThreshIdx(headers){
+    return guessIdx(headers, ['حد ادن','حد أدن','أدنى','ادنى','min','threshold']);
+  }
+
+  function openForm(mode, id){
+    formMode = mode;
+    editingId = id || null;
+    pendingParsed = null;
+    formError(false);
+    document.getElementById('formTitle').textContent = mode === 'edit' ? 'تعديل المخزن' : 'إضافة مخزن جديد';
+    const linkInput = document.getElementById('linkInput');
+    const nameInput = document.getElementById('nameInput');
+    if (mode === 'edit'){
+      const wh = warehouses.find(w => w.id === id);
+      linkInput.value = wh.sheetUrl;
+      nameInput.value = wh.name;
+      buildStep2(wh.columns, wh.nameColIndex, wh.qtyColIndex, wh.thresholdColIndex);
+      showStep2(true);
+    } else {
+      linkInput.value = '';
+      nameInput.value = '';
+      showStep2(false);
+    }
+    document.getElementById('formOverlay').classList.remove('hidden');
+    linkInput.focus();
+  }
+  function closeForm(){
+    document.getElementById('formOverlay').classList.add('hidden');
+    pendingParsed = null;
+  }
+  function showStep2(state){
+    document.getElementById('formStep2').classList.toggle('hidden', !state);
+  }
+  function formError(msg){
+    const el = document.getElementById('linkError');
+    if (!msg){ el.classList.add('hidden'); el.textContent=''; }
+    else { el.textContent = msg; el.classList.remove('hidden'); }
+  }
+  function setConnecting(state){
+    const btn = document.getElementById('connectBtn');
+    btn.disabled = state;
+    btn.textContent = state ? 'بنتصل...' : 'اتصال';
+  }
+  function buildStep2(headers, nameIdx, qtyIdx, threshIdx){
+    const list = document.getElementById('columnsList');
+    list.innerHTML = headers.map((h,i) =>
+      '<input class="col-input" data-idx="'+i+'" value="'+escapeHtml(h)+'" placeholder="عمود '+(i+1)+'" />'
+    ).join('');
+
+    const opts = headers.map((h,i) =>
+      '<option value="'+i+'">'+escapeHtml(h || ('عمود '+(i+1)))+'</option>'
+    ).join('');
+    document.getElementById('nameColSelect').innerHTML = opts;
+    document.getElementById('qtyColSelect').innerHTML = opts;
+    document.getElementById('thresholdColSelect').innerHTML = '<option value="">بدون</option>' + opts;
+
+    document.getElementById('nameColSelect').value = nameIdx>=0 ? nameIdx : 0;
+    document.getElementById('qtyColSelect').value = qtyIdx>=0 ? qtyIdx : 0;
+    document.getElementById('thresholdColSelect').value = threshIdx>=0 ? threshIdx : '';
+  }
+
+  async function onConnect(){
+    const url = document.getElementById('linkInput').value.trim();
+    if (!url){ formError('حط لينك الشيت الأول.'); return; }
+    setConnecting(true);
+    formError(false);
+    try{
+      const { parsed, rows } = await fetchSheetPreview(url);
+      pendingParsed = parsed;
+      const headers = rows[0].map(h => (h||'').trim());
+      buildStep2(headers, guessNameIdx(headers), guessQtyIdx(headers), guessThreshIdx(headers));
+      showStep2(true);
+    }catch(e){
+      showStep2(false);
+      formError(e.message || 'تعذر الاتصال بالشيت.');
+    }finally{
+      setConnecting(false);
+    }
+  }
+
+  async function onSave(){
+    const name = document.getElementById('nameInput').value.trim();
+    if (!name){ formError('اكتب اسم المخزن.'); return; }
+    const colInputs = Array.prototype.slice.call(document.querySelectorAll('.col-input'));
+    if (!colInputs.length){ formError('اضغط اتصال الأول عشان نجيب أعمدة الشيت.'); return; }
+    const columns = colInputs.map((inp,i) => inp.value.trim() || ('عمود '+(i+1)));
+    const nameColIndex = parseInt(document.getElementById('nameColSelect').value, 10);
+    const qtyColIndex = parseInt(document.getElementById('qtyColSelect').value, 10);
+    const threshRaw = document.getElementById('thresholdColSelect').value;
+    const thresholdColIndex = threshRaw === '' ? null : parseInt(threshRaw, 10);
+
+    let spreadsheetId, gid, sheetUrl;
+    if (pendingParsed){
+      spreadsheetId = pendingParsed.id;
+      gid = pendingParsed.gid;
+      sheetUrl = document.getElementById('linkInput').value.trim();
+    } else if (formMode === 'edit' && editingId){
+      const existing = warehouses.find(w => w.id === editingId);
+      spreadsheetId = existing.spreadsheetId;
+      gid = existing.gid;
+      sheetUrl = existing.sheetUrl;
+    } else {
+      formError('اضغط اتصال الأول عشان نتأكد من الشيت.');
+      return;
+    }
+
+    const record = {
+      id: editingId || ('w_' + Date.now()),
+      name, sheetUrl, spreadsheetId, gid, columns,
+      nameColIndex, qtyColIndex, thresholdColIndex
+    };
+    if (formMode === 'edit' && editingId){
+      const idx = warehouses.findIndex(w => w.id === editingId);
+      warehouses[idx] = record;
+    } else {
+      warehouses.push(record);
+    }
+    await saveWarehouses(warehouses);
+    closeForm();
+    activeId = record.id;
+    renderTabs();
+    showWarehouse(record.id);
+  }
+
+  async function deleteWarehouse(id){
+    if (!confirm('متأكد إنك عايز تمسح المخزن ده من القايمة؟')) return;
+    warehouses = warehouses.filter(w => w.id !== id);
+    await saveWarehouses(warehouses);
+    if (activeId === id){ activeId = warehouses.length ? warehouses[0].id : null; }
+    renderTabs();
+    renderMain();
+  }
+
+  function renderTabs(){
+    const tabsEl = document.getElementById('tabs');
+    tabsEl.innerHTML = '';
+    warehouses.forEach(w => {
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (w.id === activeId ? ' active' : '');
+      tab.innerHTML = '<button class="tab-btn">'+escapeHtml(w.name)+'</button>' +
+                       '<button class="tab-del" title="حذف المخزن">×</button>';
+      tab.querySelector('.tab-btn').addEventListener('click', () => { showWarehouse(w.id); });
+      tab.querySelector('.tab-del').addEventListener('click', (e) => { e.stopPropagation(); deleteWarehouse(w.id); });
+      tabsEl.appendChild(tab);
+    });
+    const addTab = document.createElement('button');
+    addTab.className = 'tab-add';
+    addTab.textContent = '+ مخزن';
+    addTab.addEventListener('click', () => openForm('add'));
+    tabsEl.appendChild(addTab);
+  }
+
+  function renderMain(){
+    const main = document.getElementById('main');
+    if (!warehouses.length){
+      main.innerHTML =
+        '<div class="hero">' +
+          '<div class="hero-logo">' + getWarehouseLogoHTML() + '</div>' +
+          '<h2>وصّل أول مخزن</h2>' +
+          '<p>الصق لينك مشاركة Google Sheet، واحنا هنجهزلك Dashboard على طول.</p>' +
+          '<button id="emptyAddBtn" class="btn-primary">إضافة مخزن</button>' +
+        '</div>';
+      document.getElementById('emptyAddBtn').addEventListener('click', () => openForm('add'));
+      return;
+    }
+    if (activeId) showWarehouse(activeId);
+  }
+
+  async function showWarehouse(id){
+    activeId = id;
+    renderTabs();
+    const wh = warehouses.find(w => w.id === id);
+    if (!wh) return;
+    lowFilterActive = false;
+    const main = document.getElementById('main');
+    main.innerHTML = '<div class="loading"><div class="spinner"></div><p>بنجيب بيانات "'+escapeHtml(wh.name)+'"...</p></div>';
+    try{
+      const items = (await fetchSheetData(wh)).filter(r => r.some(c => c !== ''));
+      currentWh = wh;
+      currentItems = items;
+      renderDashboardHTML(wh, items);
+    }catch(e){
+      main.innerHTML =
+        '<div class="error-state">' +
+          '<h3>حصلت مشكلة في جلب البيانات</h3>' +
+          '<p>'+escapeHtml(e.message || 'تعذر تحميل البيانات.')+'</p>' +
+          '<button id="retryBtn" class="btn-primary">حاول تاني</button>' +
+        '</div>';
+      document.getElementById('retryBtn').addEventListener('click', () => showWarehouse(id));
+    }
+  }
+
+  function renderDashboardHTML(wh, items){
+    const totalQty = items.reduce((s,r) => s + toNum(r[wh.qtyColIndex]), 0);
+    const hasThreshold = wh.thresholdColIndex !== null && wh.thresholdColIndex !== undefined;
+    const lowCount = hasThreshold ? items.filter(r => toNum(r[wh.qtyColIndex]) < toNum(r[wh.thresholdColIndex])).length : 0;
+
+    const main = document.getElementById('main');
+    main.innerHTML =
+      '<div class="dash-header">' +
+        '<div><h2>'+escapeHtml(wh.name)+'</h2><span class="white-text small">آخر تحديث: '+nowTimeStr()+'</span></div>' +
+        '<div class="dash-actions">' +
+          '<button id="refreshBtn" class="btn-ghost">تحديث</button>' +
+          '<button id="editBtn" class="btn-ghost">تعديل</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="kpi-row">' +
+        '<div class="kpi-card"><span class="kpi-label">عدد الأصناف</span><span class="kpi-value">'+formatNum(items.length)+'</span></div>' +
+        '<div class="kpi-card"><span class="kpi-label">إجمالي الكمية</span><span class="kpi-value">'+formatNum(totalQty)+'</span></div>' +
+        '<div class="kpi-card'+(lowCount>0?' alert':'')+(hasThreshold?' clickable':'')+'" id="lowStockCard" tabindex="0" role="button">' +
+          '<span class="kpi-label">تحت الحد الأدنى</span><span class="kpi-value">'+(hasThreshold ? formatNum(lowCount) : '—')+'</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel chart-panel">' +
+        '<h3>أعلى الأصناف كمية</h3>' +
+        '<div class="bars">'+buildChartHTML(items, wh.nameColIndex, wh.qtyColIndex)+'</div>' +
+      '</div>' +
+      '<div class="panel table-panel">' +
+        '<div class="table-toolbar"><input id="searchInput" type="text" placeholder="ابحث في الجدول..." /></div>' +
+        '<div class="table-scroll" id="tableContainer">'+buildTableHTML(wh, items)+'</div>' +
+      '</div>';
+
+    document.getElementById('refreshBtn').addEventListener('click', () => showWarehouse(wh.id));
+    document.getElementById('editBtn').addEventListener('click', () => openForm('edit', wh.id));
+    document.getElementById('searchInput').addEventListener('input', applyFilters);
+    if (hasThreshold){
+      const card = document.getElementById('lowStockCard');
+      const toggle = () => { lowFilterActive = !lowFilterActive; card.classList.toggle('active-filter', lowFilterActive); applyFilters(); };
+      card.addEventListener('click', toggle);
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); } });
+    }
+  }
+
+  function applyFilters(){
+    const q = (document.getElementById('searchInput').value || '').toLowerCase();
+    let filtered = currentItems;
+    if (lowFilterActive && currentWh.thresholdColIndex !== null){
+      filtered = filtered.filter(r => toNum(r[currentWh.qtyColIndex]) < toNum(r[currentWh.thresholdColIndex]));
+    }
+    if (q){
+      filtered = filtered.filter(r => r.some(c => c.toLowerCase().includes(q)));
+    }
+    document.getElementById('tableContainer').innerHTML = buildTableHTML(currentWh, filtered);
+  }
+
+  function buildChartHTML(items, nameIdx, qtyIdx){
+    if (!items.length) return '<p class="muted">لا توجد بيانات كافية لعرض الرسم.</p>';
+    const sorted = items.slice().sort((a,b) => toNum(b[qtyIdx]) - toNum(a[qtyIdx])).slice(0,8);
+    const max = Math.max.apply(null, sorted.map(r => toNum(r[qtyIdx]))) || 1;
+    return sorted.map(r => {
+      const val = toNum(r[qtyIdx]);
+      const pct = Math.max((val/max)*100, 3);
+      return '<div class="bar-row">' +
+        '<span class="bar-label">'+escapeHtml(r[nameIdx] || '—')+'</span>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:'+pct+'%"></div></div>' +
+        '<span class="bar-value">'+formatNum(val)+'</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function buildTableHTML(wh, items){
+    const headerCells = wh.columns.map((c,i) => {
+      const numClass = (i === wh.qtyColIndex || i === wh.thresholdColIndex) ? ' class="num"' : '';
+      return '<th'+numClass+'>'+escapeHtml(c)+'</th>';
+    }).join('');
+    const bodyRows = items.length
+      ? items.map(r => rowHTML(wh, r)).join('')
+      : '<tr><td colspan="'+wh.columns.length+'" class="muted center">لا توجد نتائج</td></tr>';
+    return '<table><thead><tr>'+headerCells+'</tr></thead><tbody>'+bodyRows+'</tbody></table>';
+  }
+  function rowHTML(wh, r){
+    const isLow = wh.thresholdColIndex !== null && wh.thresholdColIndex !== undefined &&
+                  toNum(r[wh.qtyColIndex]) < toNum(r[wh.thresholdColIndex]);
+    const cells = r.map((c,i) => {
+      const numClass = (i === wh.qtyColIndex || i === wh.thresholdColIndex) ? ' class="num"' : '';
+      return '<td'+numClass+'>'+escapeHtml(c)+'</td>';
+    }).join('');
+    return '<tr class="'+(isLow?'low-stock':'')+'">'+cells+'</tr>';
+  }
+
+  document.getElementById('closeFormBtn').addEventListener('click', closeForm);
+  document.getElementById('formOverlay').addEventListener('click', (e) => { if (e.target.id === 'formOverlay') closeForm(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeForm(); });
+  document.getElementById('connectBtn').addEventListener('click', onConnect);
+  document.getElementById('saveWarehouseBtn').addEventListener('click', onSave);
+  
+  // حقن اللوجو الجديد في شريط التصفح العلوي
+  document.getElementById('logoHolder').insertAdjacentHTML('afterbegin', getWarehouseLogoHTML());
+
+  async function init(){
+    warehouses = await loadWarehouses();
+    activeId = warehouses.length ? warehouses[0].id : null;
+    renderTabs();
+    renderMain();
+  }
+  init();
+</script>
+</body>
+</html>
